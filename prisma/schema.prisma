@@ -1,0 +1,168 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "sqlite"
+    url      = env("DATABASE_URL")
+}
+
+model Vendor {
+    id        Int      @id @default(autoincrement())
+    name      String
+    phone     String?
+    address   String?
+    type      String   @default("BOTH") // SUPPLIER, CUSTOMER, BOTH
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    purchases     Purchase[]
+    sales         Sale[]
+    ledgerEntries LedgerEntry[]
+}
+
+model RawMaterial {
+    id           Int      @id @default(autoincrement())
+    name         String
+    unit         String // kg, litre, piece, etc.
+    currentStock Float    @default(0)
+    minStock     Float    @default(0)
+    costPerUnit  Float    @default(0)
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    purchaseItems    PurchaseItem[]
+    recipeItems      RecipeItem[]
+    stockAdjustments StockAdjustment[]
+}
+
+model FinishedProduct {
+    id        Int      @id @default(autoincrement())
+    name      String
+    unit      String // piece, kg, box, etc.
+    price     Float    @default(0)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    recipeItems RecipeItem[]
+    saleItems   SaleItem[]
+}
+
+model RecipeItem {
+    id                Int   @id @default(autoincrement())
+    finishedProductId Int
+    rawMaterialId     Int
+    quantity          Float // estimated raw material needed per unit of product
+
+    finishedProduct FinishedProduct @relation(fields: [finishedProductId], references: [id], onDelete: Cascade)
+    rawMaterial     RawMaterial     @relation(fields: [rawMaterialId], references: [id], onDelete: Cascade)
+
+    @@unique([finishedProductId, rawMaterialId])
+}
+
+model Purchase {
+    id        Int      @id @default(autoincrement())
+    vendorId  Int
+    date      DateTime @default(now())
+    total     Float    @default(0)
+    notes     String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    vendor Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+    items  PurchaseItem[]
+}
+
+model PurchaseItem {
+    id            Int   @id @default(autoincrement())
+    purchaseId    Int
+    rawMaterialId Int
+    quantity      Float
+    pricePerUnit  Float
+    total         Float
+
+    purchase    Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+    rawMaterial RawMaterial @relation(fields: [rawMaterialId], references: [id], onDelete: Cascade)
+}
+
+model Sale {
+    id        Int      @id @default(autoincrement())
+    vendorId  Int
+    date      DateTime @default(now())
+    total     Float    @default(0)
+    notes     String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    vendor Vendor     @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+    items  SaleItem[]
+}
+
+model SaleItem {
+    id                Int   @id @default(autoincrement())
+    saleId            Int
+    finishedProductId Int
+    quantity          Float
+    pricePerUnit      Float
+    total             Float
+
+    sale            Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+    finishedProduct FinishedProduct @relation(fields: [finishedProductId], references: [id], onDelete: Cascade)
+}
+
+model StockAdjustment {
+    id            Int      @id @default(autoincrement())
+    rawMaterialId Int
+    quantity      Float
+    type          String // ADD, REMOVE
+    reason        String?
+    date          DateTime @default(now())
+    createdAt     DateTime @default(now())
+
+    rawMaterial RawMaterial @relation(fields: [rawMaterialId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+    id          Int      @id @default(autoincrement())
+    workerName  String
+    category    String // SALARY, BONUS, OVERTIME, OTHER
+    amount      Float
+    description String?
+    date        DateTime @default(now())
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+}
+
+model LedgerEntry {
+    id            Int      @id @default(autoincrement())
+    vendorId      Int
+    type          String // DEBIT, CREDIT
+    amount        Float
+    description   String?
+    referenceType String? // PURCHASE, SALE, PAYMENT, RECEIPT
+    referenceId   Int?
+    date          DateTime @default(now())
+    createdAt     DateTime @default(now())
+
+    vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+}
+
+model User {
+    id        Int      @id @default(autoincrement())
+    username  String   @unique
+    password  String // hashed
+    name      String
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    sessions Session[]
+}
+
+model Session {
+    id        String   @id @default(uuid())
+    userId    Int
+    expiresAt DateTime
+    createdAt DateTime @default(now())
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
